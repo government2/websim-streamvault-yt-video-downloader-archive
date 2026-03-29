@@ -15,16 +15,62 @@ import {
   Youtube,
   FileVideo,
   Music,
-  X
+  X,
+  Maximize2
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { parseYoutubeUrl, fetchMetadata } from "./api.js";
+import { parseYoutubeUrl, fetchMetadata, getDownloadLink } from "./api.js";
 import { StorageManager } from "./store.js";
 function cn(...inputs) {
   return twMerge(clsx(inputs));
 }
+const Modal = ({ isOpen, onClose, children }) => {
+  if (!isOpen) return null;
+  return /* @__PURE__ */ jsxDEV("div", { className: "fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm", children: /* @__PURE__ */ jsxDEV(
+    motion.div,
+    {
+      initial: { opacity: 0, scale: 0.9 },
+      animate: { opacity: 1, scale: 1 },
+      exit: { opacity: 0, scale: 0.9 },
+      className: "glass w-full max-w-2xl rounded-3xl overflow-hidden relative",
+      children: [
+        /* @__PURE__ */ jsxDEV(
+          "button",
+          {
+            onClick: onClose,
+            className: "absolute top-4 right-4 p-2 bg-slate-900/50 hover:bg-slate-800 rounded-full text-slate-400 hover:text-white transition-colors z-10",
+            children: /* @__PURE__ */ jsxDEV(X, { size: 20 }, void 0, false, {
+              fileName: "<stdin>",
+              lineNumber: 46,
+              columnNumber: 11
+            })
+          },
+          void 0,
+          false,
+          {
+            fileName: "<stdin>",
+            lineNumber: 42,
+            columnNumber: 9
+          }
+        ),
+        children
+      ]
+    },
+    void 0,
+    true,
+    {
+      fileName: "<stdin>",
+      lineNumber: 36,
+      columnNumber: 7
+    }
+  ) }, void 0, false, {
+    fileName: "<stdin>",
+    lineNumber: 35,
+    columnNumber: 5
+  });
+};
 const App = () => {
   const [url, setUrl] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
@@ -34,6 +80,7 @@ const App = () => {
   const [downloadProgress, setDownloadProgress] = useState(0);
   const [status, setStatus] = useState(null);
   const [downloadingIds, setDownloadingIds] = useState(/* @__PURE__ */ new Set());
+  const [previewVideo, setPreviewVideo] = useState(null);
   const successAudio = useRef(new Audio("asset_download_success.mp3"));
   useEffect(() => {
     setArchive(StorageManager.loadArchive());
@@ -59,18 +106,18 @@ const App = () => {
         url
       };
       setCurrentVideo(videoInfo);
-      for (let i = 0; i <= 100; i += 10) {
+      for (let i = 0; i <= 100; i += 25) {
         setDownloadProgress(i);
-        await new Promise((r) => setTimeout(r, 150 + Math.random() * 100));
+        await new Promise((r) => setTimeout(r, 200));
       }
       const newEntry = {
         ...videoInfo,
         downloadedAt: (/* @__PURE__ */ new Date()).toISOString(),
         format: "MP4",
-        size: (Math.random() * 50 + 10).toFixed(1) + " MB"
+        size: "Auto"
       };
       setArchive([newEntry, ...archive]);
-      setStatus({ type: "success", message: "Video added to archive successfully!" });
+      setStatus({ type: "success", message: "Content indexed in vault. You can now download the MP4 or play it." });
       successAudio.current.play().catch(() => {
       });
       setUrl("");
@@ -89,22 +136,20 @@ const App = () => {
   const downloadVideoFile = async (video) => {
     if (downloadingIds.has(video.id)) return;
     setDownloadingIds((prev) => new Set(prev).add(video.id));
-    await new Promise((r) => setTimeout(r, 2e3));
     try {
-      const mockData = `StreamVault Mock MP4 Data for: ${video.title}`;
-      const blob = new Blob([mockData], { type: "video/mp4" });
-      const url2 = window.URL.createObjectURL(blob);
+      const realDownloadUrl = await getDownloadLink(video.url);
       const a = document.createElement("a");
-      a.style.display = "none";
-      a.href = url2;
+      a.href = realDownloadUrl;
+      a.target = "_blank";
       a.download = `${video.title.replace(/[^a-z0-9]/gi, "_").toLowerCase()}.mp4`;
       document.body.appendChild(a);
       a.click();
-      window.URL.revokeObjectURL(url2);
+      document.body.removeChild(a);
       successAudio.current.play().catch(() => {
       });
     } catch (err) {
-      console.error("Download failed", err);
+      console.error("Real download failed:", err);
+      alert("Failed to get high-quality stream: " + err.message + ". Please try again later.");
     } finally {
       setDownloadingIds((prev) => {
         const next = new Set(prev);
@@ -118,28 +163,28 @@ const App = () => {
       /* @__PURE__ */ jsxDEV("div", { className: "flex items-center gap-3", children: [
         /* @__PURE__ */ jsxDEV("div", { className: "bg-red-600 p-2 rounded-xl shadow-lg shadow-red-900/20", children: /* @__PURE__ */ jsxDEV(Youtube, { size: 28, className: "text-white" }, void 0, false, {
           fileName: "<stdin>",
-          lineNumber: 146,
+          lineNumber: 168,
           columnNumber: 13
         }) }, void 0, false, {
           fileName: "<stdin>",
-          lineNumber: 145,
+          lineNumber: 167,
           columnNumber: 11
         }),
         /* @__PURE__ */ jsxDEV("h1", { className: "text-xl font-bold tracking-tight", children: [
           "Stream",
           /* @__PURE__ */ jsxDEV("span", { className: "text-red-500", children: "Vault" }, void 0, false, {
             fileName: "<stdin>",
-            lineNumber: 148,
+            lineNumber: 170,
             columnNumber: 66
           })
         ] }, void 0, true, {
           fileName: "<stdin>",
-          lineNumber: 148,
+          lineNumber: 170,
           columnNumber: 11
         })
       ] }, void 0, true, {
         fileName: "<stdin>",
-        lineNumber: 144,
+        lineNumber: 166,
         columnNumber: 9
       }),
       /* @__PURE__ */ jsxDEV("nav", { className: "flex bg-slate-800/50 p-1 rounded-full border border-slate-700", children: [
@@ -154,7 +199,7 @@ const App = () => {
             children: [
               /* @__PURE__ */ jsxDEV(Download, { size: 14 }, void 0, false, {
                 fileName: "<stdin>",
-                lineNumber: 158,
+                lineNumber: 180,
                 columnNumber: 13
               }),
               " Downloader"
@@ -164,7 +209,7 @@ const App = () => {
           true,
           {
             fileName: "<stdin>",
-            lineNumber: 151,
+            lineNumber: 173,
             columnNumber: 11
           }
         ),
@@ -179,7 +224,7 @@ const App = () => {
             children: [
               /* @__PURE__ */ jsxDEV(History, { size: 14 }, void 0, false, {
                 fileName: "<stdin>",
-                lineNumber: 167,
+                lineNumber: 189,
                 columnNumber: 13
               }),
               " Vault"
@@ -189,18 +234,18 @@ const App = () => {
           true,
           {
             fileName: "<stdin>",
-            lineNumber: 160,
+            lineNumber: 182,
             columnNumber: 11
           }
         )
       ] }, void 0, true, {
         fileName: "<stdin>",
-        lineNumber: 150,
+        lineNumber: 172,
         columnNumber: 9
       })
     ] }, void 0, true, {
       fileName: "<stdin>",
-      lineNumber: 143,
+      lineNumber: 165,
       columnNumber: 7
     }),
     /* @__PURE__ */ jsxDEV("main", { className: "flex-1", children: /* @__PURE__ */ jsxDEV(AnimatePresence, { mode: "wait", children: activeTab === "download" ? /* @__PURE__ */ jsxDEV(
@@ -214,21 +259,21 @@ const App = () => {
           /* @__PURE__ */ jsxDEV("section", { className: "glass p-6 md:p-8 rounded-3xl border border-white/5 relative overflow-hidden", children: [
             /* @__PURE__ */ jsxDEV("div", { className: "absolute top-0 right-0 p-4 opacity-[0.03] pointer-events-none", children: /* @__PURE__ */ jsxDEV(Download, { size: 120 }, void 0, false, {
               fileName: "<stdin>",
-              lineNumber: 184,
+              lineNumber: 206,
               columnNumber: 19
             }) }, void 0, false, {
               fileName: "<stdin>",
-              lineNumber: 183,
+              lineNumber: 205,
               columnNumber: 17
             }),
             /* @__PURE__ */ jsxDEV("h2", { className: "text-lg font-semibold mb-1", children: "Secure Extraction" }, void 0, false, {
               fileName: "<stdin>",
-              lineNumber: 187,
+              lineNumber: 209,
               columnNumber: 17
             }),
-            /* @__PURE__ */ jsxDEV("p", { className: "text-slate-400 text-sm mb-6", children: "Enter any YouTube URL to archive high-quality media." }, void 0, false, {
+            /* @__PURE__ */ jsxDEV("p", { className: "text-slate-400 text-sm mb-6", children: "Fetch high-quality MP4 media directly to your archive." }, void 0, false, {
               fileName: "<stdin>",
-              lineNumber: 188,
+              lineNumber: 210,
               columnNumber: 17
             }),
             /* @__PURE__ */ jsxDEV("form", { onSubmit: handleDownload, className: "space-y-4", children: [
@@ -246,18 +291,18 @@ const App = () => {
                   false,
                   {
                     fileName: "<stdin>",
-                    lineNumber: 192,
+                    lineNumber: 214,
                     columnNumber: 21
                   }
                 ),
                 /* @__PURE__ */ jsxDEV(Search, { className: "absolute left-4 top-1/2 -translate-y-1/2 text-slate-500", size: 18 }, void 0, false, {
                   fileName: "<stdin>",
-                  lineNumber: 199,
+                  lineNumber: 221,
                   columnNumber: 21
                 })
               ] }, void 0, true, {
                 fileName: "<stdin>",
-                lineNumber: 191,
+                lineNumber: 213,
                 columnNumber: 19
               }),
               /* @__PURE__ */ jsxDEV(
@@ -269,24 +314,24 @@ const App = () => {
                   children: isProcessing ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
                     /* @__PURE__ */ jsxDEV(Loader2, { className: "animate-spin", size: 18 }, void 0, false, {
                       fileName: "<stdin>",
-                      lineNumber: 209,
+                      lineNumber: 231,
                       columnNumber: 25
                     }),
-                    "Decrypting Stream..."
+                    "Syncing Metadata..."
                   ] }, void 0, true, {
                     fileName: "<stdin>",
-                    lineNumber: 208,
+                    lineNumber: 230,
                     columnNumber: 23
                   }) : /* @__PURE__ */ jsxDEV(Fragment, { children: [
                     /* @__PURE__ */ jsxDEV(Download, { size: 18 }, void 0, false, {
                       fileName: "<stdin>",
-                      lineNumber: 214,
+                      lineNumber: 236,
                       columnNumber: 25
                     }),
                     "Fetch Content"
                   ] }, void 0, true, {
                     fileName: "<stdin>",
-                    lineNumber: 213,
+                    lineNumber: 235,
                     columnNumber: 23
                   })
                 },
@@ -294,13 +339,13 @@ const App = () => {
                 false,
                 {
                   fileName: "<stdin>",
-                  lineNumber: 202,
+                  lineNumber: 224,
                   columnNumber: 19
                 }
               )
             ] }, void 0, true, {
               fileName: "<stdin>",
-              lineNumber: 190,
+              lineNumber: 212,
               columnNumber: 17
             }),
             /* @__PURE__ */ jsxDEV(AnimatePresence, { children: status && /* @__PURE__ */ jsxDEV(
@@ -316,16 +361,16 @@ const App = () => {
                 children: [
                   status.type === "success" ? /* @__PURE__ */ jsxDEV(CheckCircle2, { size: 18 }, void 0, false, {
                     fileName: "<stdin>",
-                    lineNumber: 232,
+                    lineNumber: 254,
                     columnNumber: 52
                   }) : /* @__PURE__ */ jsxDEV(AlertCircle, { size: 18 }, void 0, false, {
                     fileName: "<stdin>",
-                    lineNumber: 232,
+                    lineNumber: 254,
                     columnNumber: 81
                   }),
                   /* @__PURE__ */ jsxDEV("span", { className: "text-sm font-medium", children: status.message }, void 0, false, {
                     fileName: "<stdin>",
-                    lineNumber: 233,
+                    lineNumber: 255,
                     columnNumber: 23
                   })
                 ]
@@ -334,17 +379,17 @@ const App = () => {
               true,
               {
                 fileName: "<stdin>",
-                lineNumber: 223,
+                lineNumber: 245,
                 columnNumber: 21
               }
             ) }, void 0, false, {
               fileName: "<stdin>",
-              lineNumber: 221,
+              lineNumber: 243,
               columnNumber: 17
             })
           ] }, void 0, true, {
             fileName: "<stdin>",
-            lineNumber: 182,
+            lineNumber: 204,
             columnNumber: 15
           }),
           isProcessing && currentVideo && /* @__PURE__ */ jsxDEV("section", { className: "glass p-5 rounded-2xl border border-white/5", children: /* @__PURE__ */ jsxDEV("div", { className: "flex gap-4", children: [
@@ -362,19 +407,19 @@ const App = () => {
               false,
               {
                 fileName: "<stdin>",
-                lineNumber: 242,
+                lineNumber: 264,
                 columnNumber: 21
               }
             ),
             /* @__PURE__ */ jsxDEV("div", { className: "flex-1", children: [
               /* @__PURE__ */ jsxDEV("h3", { className: "text-sm font-medium line-clamp-1", children: currentVideo.title }, void 0, false, {
                 fileName: "<stdin>",
-                lineNumber: 249,
+                lineNumber: 271,
                 columnNumber: 23
               }),
               /* @__PURE__ */ jsxDEV("p", { className: "text-xs text-slate-500 mb-2", children: currentVideo.author }, void 0, false, {
                 fileName: "<stdin>",
-                lineNumber: 250,
+                lineNumber: 272,
                 columnNumber: 23
               }),
               /* @__PURE__ */ jsxDEV("div", { className: "w-full bg-slate-800 rounded-full h-1.5 overflow-hidden", children: /* @__PURE__ */ jsxDEV(
@@ -388,93 +433,74 @@ const App = () => {
                 false,
                 {
                   fileName: "<stdin>",
-                  lineNumber: 252,
+                  lineNumber: 274,
                   columnNumber: 25
                 }
               ) }, void 0, false, {
                 fileName: "<stdin>",
-                lineNumber: 251,
-                columnNumber: 23
-              }),
-              /* @__PURE__ */ jsxDEV("div", { className: "flex justify-between mt-1.5", children: [
-                /* @__PURE__ */ jsxDEV("span", { className: "text-[10px] text-slate-600 font-mono tracking-wider uppercase", children: "Processing Bits" }, void 0, false, {
-                  fileName: "<stdin>",
-                  lineNumber: 259,
-                  columnNumber: 25
-                }),
-                /* @__PURE__ */ jsxDEV("span", { className: "text-[10px] font-mono text-red-400", children: [
-                  downloadProgress,
-                  "%"
-                ] }, void 0, true, {
-                  fileName: "<stdin>",
-                  lineNumber: 260,
-                  columnNumber: 25
-                })
-              ] }, void 0, true, {
-                fileName: "<stdin>",
-                lineNumber: 258,
+                lineNumber: 273,
                 columnNumber: 23
               })
             ] }, void 0, true, {
               fileName: "<stdin>",
-              lineNumber: 248,
+              lineNumber: 270,
               columnNumber: 21
             })
           ] }, void 0, true, {
             fileName: "<stdin>",
-            lineNumber: 241,
+            lineNumber: 263,
             columnNumber: 19
           }) }, void 0, false, {
             fileName: "<stdin>",
-            lineNumber: 240,
+            lineNumber: 262,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("section", { className: "grid grid-cols-2 gap-4", children: [
             /* @__PURE__ */ jsxDEV("div", { className: "p-4 rounded-2xl bg-slate-800/30 border border-slate-700/50", children: [
               /* @__PURE__ */ jsxDEV(FileVideo, { size: 18, className: "text-blue-400 mb-2" }, void 0, false, {
                 fileName: "<stdin>",
-                lineNumber: 269,
+                lineNumber: 287,
                 columnNumber: 19
               }),
-              /* @__PURE__ */ jsxDEV("h4", { className: "font-semibold text-xs text-slate-300", children: "HQ MP4" }, void 0, false, {
+              /* @__PURE__ */ jsxDEV("h4", { className: "font-semibold text-xs text-slate-300", children: "Efficient Linking" }, void 0, false, {
                 fileName: "<stdin>",
-                lineNumber: 270,
+                lineNumber: 288,
                 columnNumber: 19
               }),
-              /* @__PURE__ */ jsxDEV("p", { className: "text-[10px] text-slate-500 mt-1", children: "Lossless video container conversion." }, void 0, false, {
+              /* @__PURE__ */ jsxDEV("p", { className: "text-[10px] text-slate-500 mt-1", children: "High-speed stream extraction via Cobalt API." }, void 0, false, {
                 fileName: "<stdin>",
-                lineNumber: 271,
+                lineNumber: 289,
                 columnNumber: 19
               })
             ] }, void 0, true, {
               fileName: "<stdin>",
-              lineNumber: 268,
+              lineNumber: 286,
               columnNumber: 17
             }),
             /* @__PURE__ */ jsxDEV("div", { className: "p-4 rounded-2xl bg-slate-800/30 border border-slate-700/50", children: [
-              /* @__PURE__ */ jsxDEV(Music, { size: 18, className: "text-purple-400 mb-2" }, void 0, false, {
+              /* @__PURE__ */ jsxDEV(Maximize2, { size: 18, className: "text-purple-400 mb-2" }, void 0, false, {
                 fileName: "<stdin>",
-                lineNumber: 274,
+                lineNumber: 292,
                 columnNumber: 19
               }),
-              /* @__PURE__ */ jsxDEV("h4", { className: "font-semibold text-xs text-slate-300", children: "Studio Audio" }, void 0, false, {
+              /* @__PURE__ */ jsxDEV("h4", { className: "font-semibold text-xs text-slate-300", children: "Instant Preview" }, void 0, false, {
                 fileName: "<stdin>",
-                lineNumber: 275,
+                lineNumber: 293,
                 columnNumber: 19
               }),
-              /* @__PURE__ */ jsxDEV("p", { className: "text-[10px] text-slate-500 mt-1", children: "High bitrate audio extraction." }, void 0, false, {
+              /* @__PURE__ */ jsxDEV("p", { className: "text-[10px] text-slate-500 mt-1", children: "Watch archived videos in 1080p directly." }, void 0, false, {
                 fileName: "<stdin>",
-                lineNumber: 276,
+                lineNumber: 294,
                 columnNumber: 19
               })
             ] }, void 0, true, {
               fileName: "<stdin>",
-              lineNumber: 273,
+              lineNumber: 291,
               columnNumber: 17
             })
           ] }, void 0, true, {
             fileName: "<stdin>",
-            lineNumber: 267,
+            lineNumber: 285,
             columnNumber: 15
           })
         ]
@@ -483,7 +509,7 @@ const App = () => {
       true,
       {
         fileName: "<stdin>",
-        lineNumber: 175,
+        lineNumber: 197,
         columnNumber: 13
       }
     ) : /* @__PURE__ */ jsxDEV(
@@ -503,12 +529,12 @@ const App = () => {
                 ")"
               ] }, void 0, true, {
                 fileName: "<stdin>",
-                lineNumber: 289,
+                lineNumber: 307,
                 columnNumber: 66
               })
             ] }, void 0, true, {
               fileName: "<stdin>",
-              lineNumber: 289,
+              lineNumber: 307,
               columnNumber: 17
             }),
             archive.length > 0 && /* @__PURE__ */ jsxDEV(
@@ -521,7 +547,7 @@ const App = () => {
                 children: [
                   /* @__PURE__ */ jsxDEV(Trash2, { size: 12 }, void 0, false, {
                     fileName: "<stdin>",
-                    lineNumber: 295,
+                    lineNumber: 313,
                     columnNumber: 21
                   }),
                   " Clear Vault"
@@ -531,38 +557,38 @@ const App = () => {
               true,
               {
                 fileName: "<stdin>",
-                lineNumber: 291,
+                lineNumber: 309,
                 columnNumber: 19
               }
             )
           ] }, void 0, true, {
             fileName: "<stdin>",
-            lineNumber: 288,
+            lineNumber: 306,
             columnNumber: 15
           }),
           archive.length === 0 ? /* @__PURE__ */ jsxDEV("div", { className: "text-center py-20 bg-slate-900/30 rounded-3xl border border-dashed border-slate-700/50", children: [
             /* @__PURE__ */ jsxDEV("div", { className: "bg-slate-800 w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-4", children: /* @__PURE__ */ jsxDEV(History, { className: "text-slate-600", size: 24 }, void 0, false, {
               fileName: "<stdin>",
-              lineNumber: 303,
+              lineNumber: 321,
               columnNumber: 21
             }) }, void 0, false, {
               fileName: "<stdin>",
-              lineNumber: 302,
+              lineNumber: 320,
               columnNumber: 19
             }),
             /* @__PURE__ */ jsxDEV("h3", { className: "text-base font-medium text-slate-400", children: "Vault Empty" }, void 0, false, {
               fileName: "<stdin>",
-              lineNumber: 305,
+              lineNumber: 323,
               columnNumber: 19
             }),
-            /* @__PURE__ */ jsxDEV("p", { className: "text-slate-600 text-xs mt-1", children: "Downloads will appear here for playback." }, void 0, false, {
+            /* @__PURE__ */ jsxDEV("p", { className: "text-slate-600 text-xs mt-1", children: "Fetch links to see them archived here." }, void 0, false, {
               fileName: "<stdin>",
-              lineNumber: 306,
+              lineNumber: 324,
               columnNumber: 19
             })
           ] }, void 0, true, {
             fileName: "<stdin>",
-            lineNumber: 301,
+            lineNumber: 319,
             columnNumber: 17
           }) : /* @__PURE__ */ jsxDEV("div", { className: "grid grid-cols-1 gap-3", children: archive.map((video) => /* @__PURE__ */ jsxDEV(
             motion.div,
@@ -572,87 +598,97 @@ const App = () => {
               animate: { opacity: 1, scale: 1 },
               className: "glass p-3 rounded-2xl hover:bg-slate-800/60 transition-colors group relative",
               children: /* @__PURE__ */ jsxDEV("div", { className: "flex gap-4", children: [
-                /* @__PURE__ */ jsxDEV("div", { className: "relative w-28 md:w-40 aspect-video flex-shrink-0 rounded-xl overflow-hidden bg-slate-900 border border-white/5", children: [
-                  /* @__PURE__ */ jsxDEV(
-                    "img",
-                    {
-                      src: video.thumbnail,
-                      className: "w-full h-full object-cover",
-                      alt: video.title,
-                      onError: (e) => {
-                        e.target.src = "asset_thumbnail_placeholder.png";
-                      }
-                    },
-                    void 0,
-                    false,
-                    {
-                      fileName: "<stdin>",
-                      lineNumber: 320,
-                      columnNumber: 27
-                    }
-                  ),
-                  /* @__PURE__ */ jsxDEV("div", { className: "absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity cursor-pointer", children: /* @__PURE__ */ jsxDEV(Play, { className: "text-white fill-white", size: 24 }, void 0, false, {
+                /* @__PURE__ */ jsxDEV(
+                  "div",
+                  {
+                    onClick: () => setPreviewVideo(video),
+                    className: "relative w-28 md:w-40 aspect-video flex-shrink-0 rounded-xl overflow-hidden bg-slate-900 border border-white/5 cursor-pointer",
+                    children: [
+                      /* @__PURE__ */ jsxDEV(
+                        "img",
+                        {
+                          src: video.thumbnail,
+                          className: "w-full h-full object-cover",
+                          alt: video.title,
+                          onError: (e) => {
+                            e.target.src = "asset_thumbnail_placeholder.png";
+                          }
+                        },
+                        void 0,
+                        false,
+                        {
+                          fileName: "<stdin>",
+                          lineNumber: 341,
+                          columnNumber: 27
+                        }
+                      ),
+                      /* @__PURE__ */ jsxDEV("div", { className: "absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity", children: /* @__PURE__ */ jsxDEV(Play, { className: "text-white fill-white", size: 24 }, void 0, false, {
+                        fileName: "<stdin>",
+                        lineNumber: 348,
+                        columnNumber: 29
+                      }) }, void 0, false, {
+                        fileName: "<stdin>",
+                        lineNumber: 347,
+                        columnNumber: 27
+                      })
+                    ]
+                  },
+                  void 0,
+                  true,
+                  {
                     fileName: "<stdin>",
-                    lineNumber: 327,
-                    columnNumber: 29
-                  }) }, void 0, false, {
-                    fileName: "<stdin>",
-                    lineNumber: 326,
-                    columnNumber: 27
-                  })
-                ] }, void 0, true, {
-                  fileName: "<stdin>",
-                  lineNumber: 319,
-                  columnNumber: 25
-                }),
+                    lineNumber: 337,
+                    columnNumber: 25
+                  }
+                ),
                 /* @__PURE__ */ jsxDEV("div", { className: "flex-1 flex flex-col justify-between py-0.5 min-w-0", children: [
                   /* @__PURE__ */ jsxDEV("div", { children: [
                     /* @__PURE__ */ jsxDEV("h3", { className: "text-sm font-semibold text-slate-100 leading-tight line-clamp-2 pr-6", children: video.title }, void 0, false, {
                       fileName: "<stdin>",
-                      lineNumber: 332,
+                      lineNumber: 353,
                       columnNumber: 29
                     }),
                     /* @__PURE__ */ jsxDEV("p", { className: "text-[11px] text-slate-500 mt-1 flex items-center gap-1", children: [
                       /* @__PURE__ */ jsxDEV("span", { className: "truncate max-w-[120px]", children: video.author }, void 0, false, {
                         fileName: "<stdin>",
-                        lineNumber: 334,
+                        lineNumber: 355,
                         columnNumber: 31
                       }),
                       /* @__PURE__ */ jsxDEV("span", { className: "w-1 h-1 rounded-full bg-slate-700" }, void 0, false, {
                         fileName: "<stdin>",
-                        lineNumber: 335,
+                        lineNumber: 356,
                         columnNumber: 31
                       }),
-                      /* @__PURE__ */ jsxDEV("span", { children: video.size }, void 0, false, {
+                      /* @__PURE__ */ jsxDEV("span", { children: "720p HD" }, void 0, false, {
                         fileName: "<stdin>",
-                        lineNumber: 336,
+                        lineNumber: 357,
                         columnNumber: 31
                       })
                     ] }, void 0, true, {
                       fileName: "<stdin>",
-                      lineNumber: 333,
+                      lineNumber: 354,
                       columnNumber: 29
                     })
                   ] }, void 0, true, {
                     fileName: "<stdin>",
-                    lineNumber: 331,
+                    lineNumber: 352,
                     columnNumber: 27
                   }),
                   /* @__PURE__ */ jsxDEV("div", { className: "flex items-center justify-between mt-2", children: [
                     /* @__PURE__ */ jsxDEV("div", { className: "flex items-center gap-2", children: [
                       /* @__PURE__ */ jsxDEV("span", { className: "text-[9px] font-bold tracking-tighter uppercase px-1.5 py-0.5 rounded bg-slate-700/50 text-slate-400 border border-white/5", children: video.format }, void 0, false, {
                         fileName: "<stdin>",
-                        lineNumber: 341,
+                        lineNumber: 362,
                         columnNumber: 31
                       }),
                       /* @__PURE__ */ jsxDEV("span", { className: "text-[9px] text-slate-600", children: new Date(video.downloadedAt).toLocaleDateString() }, void 0, false, {
                         fileName: "<stdin>",
-                        lineNumber: 344,
+                        lineNumber: 365,
                         columnNumber: 31
                       })
                     ] }, void 0, true, {
                       fileName: "<stdin>",
-                      lineNumber: 340,
+                      lineNumber: 361,
                       columnNumber: 29
                     }),
                     /* @__PURE__ */ jsxDEV("div", { className: "flex items-center gap-1", children: [
@@ -668,11 +704,11 @@ const App = () => {
                           ),
                           children: downloadingIds.has(video.id) ? /* @__PURE__ */ jsxDEV(Loader2, { size: 14, className: "animate-spin" }, void 0, false, {
                             fileName: "<stdin>",
-                            lineNumber: 361,
+                            lineNumber: 382,
                             columnNumber: 35
                           }) : /* @__PURE__ */ jsxDEV(Download, { size: 14 }, void 0, false, {
                             fileName: "<stdin>",
-                            lineNumber: 363,
+                            lineNumber: 384,
                             columnNumber: 35
                           })
                         },
@@ -680,19 +716,30 @@ const App = () => {
                         false,
                         {
                           fileName: "<stdin>",
-                          lineNumber: 349,
+                          lineNumber: 370,
                           columnNumber: 31
                         }
                       ),
-                      /* @__PURE__ */ jsxDEV("a", { href: video.url, target: "_blank", rel: "noopener noreferrer", title: "View Source", className: "p-1.5 text-slate-500 hover:text-white hover:bg-slate-700 rounded-lg transition-all", children: /* @__PURE__ */ jsxDEV(ExternalLink, { size: 14 }, void 0, false, {
-                        fileName: "<stdin>",
-                        lineNumber: 367,
-                        columnNumber: 33
-                      }) }, void 0, false, {
-                        fileName: "<stdin>",
-                        lineNumber: 366,
-                        columnNumber: 31
-                      }),
+                      /* @__PURE__ */ jsxDEV(
+                        "button",
+                        {
+                          onClick: () => setPreviewVideo(video),
+                          title: "Preview Video",
+                          className: "p-1.5 text-slate-500 hover:text-white hover:bg-slate-700 rounded-lg transition-all",
+                          children: /* @__PURE__ */ jsxDEV(Play, { size: 14 }, void 0, false, {
+                            fileName: "<stdin>",
+                            lineNumber: 392,
+                            columnNumber: 33
+                          })
+                        },
+                        void 0,
+                        false,
+                        {
+                          fileName: "<stdin>",
+                          lineNumber: 387,
+                          columnNumber: 31
+                        }
+                      ),
                       /* @__PURE__ */ jsxDEV(
                         "button",
                         {
@@ -701,7 +748,7 @@ const App = () => {
                           className: "p-1.5 text-slate-500 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-all",
                           children: /* @__PURE__ */ jsxDEV(Trash2, { size: 14 }, void 0, false, {
                             fileName: "<stdin>",
-                            lineNumber: 374,
+                            lineNumber: 399,
                             columnNumber: 33
                           })
                         },
@@ -709,28 +756,28 @@ const App = () => {
                         false,
                         {
                           fileName: "<stdin>",
-                          lineNumber: 369,
+                          lineNumber: 394,
                           columnNumber: 31
                         }
                       )
                     ] }, void 0, true, {
                       fileName: "<stdin>",
-                      lineNumber: 348,
+                      lineNumber: 369,
                       columnNumber: 29
                     })
                   ] }, void 0, true, {
                     fileName: "<stdin>",
-                    lineNumber: 339,
+                    lineNumber: 360,
                     columnNumber: 27
                   })
                 ] }, void 0, true, {
                   fileName: "<stdin>",
-                  lineNumber: 330,
+                  lineNumber: 351,
                   columnNumber: 25
                 })
               ] }, void 0, true, {
                 fileName: "<stdin>",
-                lineNumber: 318,
+                lineNumber: 336,
                 columnNumber: 23
               })
             },
@@ -738,12 +785,12 @@ const App = () => {
             false,
             {
               fileName: "<stdin>",
-              lineNumber: 311,
+              lineNumber: 329,
               columnNumber: 21
             }
           )) }, void 0, false, {
             fileName: "<stdin>",
-            lineNumber: 309,
+            lineNumber: 327,
             columnNumber: 17
           })
         ]
@@ -752,70 +799,171 @@ const App = () => {
       true,
       {
         fileName: "<stdin>",
-        lineNumber: 281,
+        lineNumber: 299,
         columnNumber: 13
       }
     ) }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 173,
+      lineNumber: 195,
       columnNumber: 9
     }) }, void 0, false, {
       fileName: "<stdin>",
-      lineNumber: 172,
+      lineNumber: 194,
+      columnNumber: 7
+    }),
+    /* @__PURE__ */ jsxDEV(Modal, { isOpen: !!previewVideo, onClose: () => setPreviewVideo(null), children: previewVideo && /* @__PURE__ */ jsxDEV("div", { className: "flex flex-col", children: [
+      /* @__PURE__ */ jsxDEV("div", { className: "aspect-video bg-black", children: /* @__PURE__ */ jsxDEV(
+        "iframe",
+        {
+          src: `https://www.youtube-nocookie.com/embed/${previewVideo.id}?autoplay=1&rel=0`,
+          className: "w-full h-full",
+          frameBorder: "0",
+          allow: "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture",
+          allowFullScreen: true
+        },
+        void 0,
+        false,
+        {
+          fileName: "<stdin>",
+          lineNumber: 418,
+          columnNumber: 15
+        }
+      ) }, void 0, false, {
+        fileName: "<stdin>",
+        lineNumber: 417,
+        columnNumber: 13
+      }),
+      /* @__PURE__ */ jsxDEV("div", { className: "p-6", children: [
+        /* @__PURE__ */ jsxDEV("h3", { className: "text-lg font-bold line-clamp-2 mb-1", children: previewVideo.title }, void 0, false, {
+          fileName: "<stdin>",
+          lineNumber: 427,
+          columnNumber: 15
+        }),
+        /* @__PURE__ */ jsxDEV("p", { className: "text-slate-400 text-sm mb-4", children: previewVideo.author }, void 0, false, {
+          fileName: "<stdin>",
+          lineNumber: 428,
+          columnNumber: 15
+        }),
+        /* @__PURE__ */ jsxDEV("div", { className: "flex gap-3", children: [
+          /* @__PURE__ */ jsxDEV(
+            "button",
+            {
+              onClick: () => downloadVideoFile(previewVideo),
+              disabled: downloadingIds.has(previewVideo.id),
+              className: "flex-1 bg-red-600 hover:bg-red-500 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all disabled:opacity-50",
+              children: [
+                downloadingIds.has(previewVideo.id) ? /* @__PURE__ */ jsxDEV(Loader2, { size: 18, className: "animate-spin" }, void 0, false, {
+                  fileName: "<stdin>",
+                  lineNumber: 435,
+                  columnNumber: 58
+                }) : /* @__PURE__ */ jsxDEV(Download, { size: 18 }, void 0, false, {
+                  fileName: "<stdin>",
+                  lineNumber: 435,
+                  columnNumber: 107
+                }),
+                "Download HQ MP4"
+              ]
+            },
+            void 0,
+            true,
+            {
+              fileName: "<stdin>",
+              lineNumber: 430,
+              columnNumber: 17
+            }
+          ),
+          /* @__PURE__ */ jsxDEV(
+            "a",
+            {
+              href: previewVideo.url,
+              target: "_blank",
+              rel: "noopener noreferrer",
+              className: "px-4 bg-slate-800 hover:bg-slate-700 rounded-xl flex items-center justify-center transition-all",
+              children: /* @__PURE__ */ jsxDEV(ExternalLink, { size: 18 }, void 0, false, {
+                fileName: "<stdin>",
+                lineNumber: 444,
+                columnNumber: 19
+              })
+            },
+            void 0,
+            false,
+            {
+              fileName: "<stdin>",
+              lineNumber: 438,
+              columnNumber: 17
+            }
+          )
+        ] }, void 0, true, {
+          fileName: "<stdin>",
+          lineNumber: 429,
+          columnNumber: 15
+        })
+      ] }, void 0, true, {
+        fileName: "<stdin>",
+        lineNumber: 426,
+        columnNumber: 13
+      })
+    ] }, void 0, true, {
+      fileName: "<stdin>",
+      lineNumber: 416,
+      columnNumber: 11
+    }) }, void 0, false, {
+      fileName: "<stdin>",
+      lineNumber: 414,
       columnNumber: 7
     }),
     /* @__PURE__ */ jsxDEV("footer", { className: "mt-auto pt-12 pb-8 text-center", children: [
       /* @__PURE__ */ jsxDEV("div", { className: "inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/50 border border-slate-800", children: [
         /* @__PURE__ */ jsxDEV("div", { className: "w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" }, void 0, false, {
           fileName: "<stdin>",
-          lineNumber: 391,
+          lineNumber: 454,
           columnNumber: 12
         }),
-        /* @__PURE__ */ jsxDEV("span", { className: "text-[10px] font-bold tracking-[0.2em] text-slate-500 uppercase", children: "System Active \u2022 V2.4.1" }, void 0, false, {
+        /* @__PURE__ */ jsxDEV("span", { className: "text-[10px] font-bold tracking-[0.2em] text-slate-500 uppercase", children: "Engine Optimized \u2022 V2.5.0" }, void 0, false, {
           fileName: "<stdin>",
-          lineNumber: 392,
+          lineNumber: 455,
           columnNumber: 12
         })
       ] }, void 0, true, {
         fileName: "<stdin>",
-        lineNumber: 390,
+        lineNumber: 453,
         columnNumber: 9
       }),
       /* @__PURE__ */ jsxDEV("div", { className: "flex justify-center gap-6 mt-4 text-slate-600", children: [
         /* @__PURE__ */ jsxDEV(Settings, { size: 14, className: "cursor-pointer hover:text-slate-400 transition-colors" }, void 0, false, {
           fileName: "<stdin>",
-          lineNumber: 395,
+          lineNumber: 458,
           columnNumber: 11
         }),
         /* @__PURE__ */ jsxDEV(Music, { size: 14, className: "cursor-pointer hover:text-slate-400 transition-colors" }, void 0, false, {
           fileName: "<stdin>",
-          lineNumber: 396,
+          lineNumber: 459,
           columnNumber: 11
         }),
         /* @__PURE__ */ jsxDEV(FileVideo, { size: 14, className: "cursor-pointer hover:text-slate-400 transition-colors" }, void 0, false, {
           fileName: "<stdin>",
-          lineNumber: 397,
+          lineNumber: 460,
           columnNumber: 11
         })
       ] }, void 0, true, {
         fileName: "<stdin>",
-        lineNumber: 394,
+        lineNumber: 457,
         columnNumber: 9
       })
     ] }, void 0, true, {
       fileName: "<stdin>",
-      lineNumber: 389,
+      lineNumber: 452,
       columnNumber: 7
     })
   ] }, void 0, true, {
     fileName: "<stdin>",
-    lineNumber: 142,
+    lineNumber: 164,
     columnNumber: 5
   });
 };
 const root = createRoot(document.getElementById("root"));
 root.render(/* @__PURE__ */ jsxDEV(App, {}, void 0, false, {
   fileName: "<stdin>",
-  lineNumber: 405,
+  lineNumber: 468,
   columnNumber: 13
 }));
